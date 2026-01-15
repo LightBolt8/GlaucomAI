@@ -27,7 +27,7 @@ class UNET(nn.Module):
 
         # down part
         for feature in features:
-            self.down.append(DoubleConv(in_channels, feature))
+            self.downs.append(DoubleConv(in_channels, feature))
             in_channels = feature
 
         # up part
