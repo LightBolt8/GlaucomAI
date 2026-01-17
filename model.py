@@ -5,12 +5,12 @@ import torchvision.transforms.functional as TF
 
 class DoubleConv(nn.Module):
     def __init__ (self, in_channels, out_channels):
-        super.conv == nn.Sequential(   # Creates a sequence of layers (applied in order)
+        super(DoubleConv, self).__init__()
+        self.conv = nn.Sequential(   # Creates a sequence of layers (applied in order)
             nn.Conv2d(in_channels, out_channels, 3, 1, 1, bias = False),  # 2D convolution layer
             nn.BatchNorm2d(out_channels),    # Normalizes outputs to stabilize training
-            nn.ReLU(inplace = True)          # Adds non-linearity
-            nn.Conv2d(in_channels, out_channels, 3, 1, 1, bias = False),  # Another convolution
-            nn.Conv2d(out_channels, out_channels, 3, 1, 1, bias = False), # Further feature extraction
+            nn.ReLU(inplace = True),          # Adds non-linearity
+            nn.Conv2d(out_channels, out_channels, 3, 1, 1, bias = False),  # Another convolution
             nn.BatchNorm2d(out_channels),    # Normalization layer
             nn.ReLU(inplace = True),         # Non-linearity
         )
@@ -54,8 +54,24 @@ class UNET(nn.Module):
 
         for idx in range(0, len(self.ups), 2):
             x = self.ups[idx](x)
-            skip_connections = skip_connections[idx//2]
-            concat_skip = torch.cat((skip_connections, x), dim=1)
+            skip_connection = skip_connections[idx//2]
+
+            if x.shape != skip_connection.shape: #make sure same dimensions
+                x = TF.resize(x,size = skip_connection.shape[2:])   
+
+            concat_skip = torch.cat((skip_connection, x), dim=1)
             x = self.ups[idx+1](concat_skip)
-        
+            
+
         return self.final_conv(x)
+    
+def test():
+    x = torch.randn((3,1,160,160))
+    model = UNET(in_channels=1, out_channels=1)
+    preds = model(x)
+    print(preds.shape)
+    print(x.shape)
+    assert preds.shape == x.shape
+
+if __name__ == "__main__":
+    test()
