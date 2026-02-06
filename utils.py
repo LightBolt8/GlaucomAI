@@ -58,6 +58,9 @@ def get_loaders(
     return train_loader, val_loader
 
 def check_accuracy(loader, model, device="cuda"):
+    # Cup pixel-accuracy counters (binary: foreground vs background)
+    total_correct_pixels = 0
+    total_pixels = 0
     def top_bottom_indices(binary_mask_hw: torch.Tensor):
         # binary_mask_hw: (H, W) boolean/byte tensor
         rows_any = binary_mask_hw.any(dim=1)  # (H,)
@@ -77,6 +80,9 @@ def check_accuracy(loader, model, device="cuda"):
             y = y.to(device).unsqueeze(1)
             preds = torch.sigmoid(model(x)) > 0.5
             y_bin = y > 0.5
+            # Accumulate pixel accuracy
+            total_correct_pixels += (preds == y_bin).sum().item()
+            total_pixels += preds.numel()
 
             bsz = preds.shape[0]
             for i in range(bsz):
@@ -98,11 +104,16 @@ def check_accuracy(loader, model, device="cuda"):
         avg_bottom_diff = total_bottom_diff / num_samples
         print(f"Avg top row difference (pixels): {avg_top_diff:.2f} over {num_samples} samples")
         print(f"Avg bottom row difference (pixels): {avg_bottom_diff:.2f} over {num_samples} samples")
+    # Print cup pixel accuracy (percent) if any pixels were evaluated
+    if total_pixels > 0:
+        cup_acc = 100.0 * total_correct_pixels / total_pixels
+        print(f"Cup pixel accuracy: {cup_acc:.2f}%")
     model.train()
 
 def save_predictions_as_imgs(
     loader, model, folder="saved_images/", device="cuda"
 ):
+    os.makedirs(folder, exist_ok=True)
     model.eval()
     for idx, (x, y) in enumerate(loader):
         x = x.to(device=device)
@@ -114,4 +125,30 @@ def save_predictions_as_imgs(
         )
         torchvision.utils.save_image(y.unsqueeze(1), f"{folder}{idx}.png")
 
+    model.train()
+
+def save_sample_comparisons(
+    loader, model, folder="saved_images/comparisons/", device="cuda", num_samples=3
+):
+    os.makedirs(folder, exist_ok=True)
+    model.eval()
+    saved = 0
+    with torch.no_grad():
+        for x, y in loader:
+            x = x.to(device=device)
+            y = y.to(device=device)  # shape: (B, H, W)
+            preds = (torch.sigmoid(model(x)) > 0.5).float()  # (B,1,H,W)
+            for i in range(x.shape[0]):
+                if saved >= num_samples:
+                    break
+                img = x[i]  # (3,H,W) in [0,1]
+                gt = y[i].unsqueeze(0)  # (1,H,W)
+                pr = preds[i]  # (1,H,W)
+                gt3 = gt.repeat(3, 1, 1)
+                pr3 = pr.repeat(3, 1, 1)
+                grid = torchvision.utils.make_grid([img, gt3, pr3], nrow=3)
+                torchvision.utils.save_image(grid, f"{folder}/sample_{saved}.png")
+                saved += 1
+            if saved >= num_samples:
+                break
     model.train()

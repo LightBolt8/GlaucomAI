@@ -13,6 +13,7 @@ from utils import (
     get_loaders,
     check_accuracy,
     save_predictions_as_imgs,
+    save_sample_comparisons,
 )
 
 # Hyperparameters etc.
@@ -167,6 +168,10 @@ def main():
         # print some examples to a folder
         save_predictions_as_imgs(
             val_loader, model, folder="saved_images/", device=DEVICE
+        )
+        # Save 3 random side-by-side comparisons (image | GT | Pred)
+        save_sample_comparisons(
+            val_loader, model, folder="saved_images/comparisons/", device=DEVICE, num_samples=3
         )
 
     # Plot metric curves
