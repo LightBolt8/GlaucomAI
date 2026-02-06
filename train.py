@@ -1,3 +1,5 @@
+import os
+import matplotlib.pyplot as plt
 import torch
 import albumentations as A
 from albumentations.pytorch import ToTensorV2
@@ -17,16 +19,14 @@ from utils import (
 LEARNING_RATE = 1e-4
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 BATCH_SIZE = 16
-NUM_EPOCHS = 3
+NUM_EPOCHS = 5
 NUM_WORKERS = 2
 IMAGE_HEIGHT = 160  # 1280 originally
 IMAGE_WIDTH = 240  # 1918 originally
 PIN_MEMORY = True
 LOAD_MODEL = False
-TRAIN_IMG_DIR = "data/train_images/"
-TRAIN_MASK_DIR = "data/train_masks/"
-VAL_IMG_DIR = "data/val_images/"
-VAL_MASK_DIR = "data/val_masks/"
+# Target class for mask generation: "cup", "disc", or "binary" (cup OR disc)
+TARGET_CLASS = "cup"
 
 def train_fn(loader, model, optimizer, loss_fn, scaler):
     loop = tqdm(loader)
@@ -51,12 +51,46 @@ def train_fn(loader, model, optimizer, loss_fn, scaler):
 
 
 def main():
+    try:
+        import kagglehub
+        kaggle_path = kagglehub.dataset_download("victorlemosml/refuge2")
+        print(f"Kaggle dataset downloaded to: {kaggle_path}")
+    except Exception as e:
+        raise RuntimeError(f"REFUGE2 Kaggle download required but failed: {e}")
+
+    # Resolve REFUGE2 split directories from KaggleHub path.
+    def resolve_split_dirs(base_dir, split):
+        candidate_root = os.path.join(base_dir, "REFUGE2", split)
+        images_dir = os.path.join(candidate_root, "images")
+        mask_dir = os.path.join(candidate_root, "mask")
+        if os.path.isdir(images_dir) and os.path.isdir(mask_dir):
+            return images_dir, mask_dir
+        # Fallback: recursive search
+        found_images, found_mask = None, None
+        for root, dirs, files in os.walk(base_dir):
+            if os.path.basename(root).lower() == split.lower():
+                cand_images = os.path.join(root, "images")
+                cand_mask = os.path.join(root, "mask")
+                if os.path.isdir(cand_images) and os.path.isdir(cand_mask):
+                    found_images, found_mask = cand_images, cand_mask
+                    break
+        return found_images, found_mask
+
+    train_img_dir, train_mask_dir = resolve_split_dirs(kaggle_path, "train")
+    val_img_dir, val_mask_dir = resolve_split_dirs(kaggle_path, "val")
+    if not (train_img_dir and train_mask_dir and val_img_dir and val_mask_dir):
+        raise RuntimeError(
+            "Could not locate REFUGE2 split folders under KaggleHub path. "
+            "Expected '<...>/REFUGE2/{train,val}/{images,mask}'."
+        )
+
     train_transform = A.Compose(
         [
             A.Resize(height=IMAGE_HEIGHT, width=IMAGE_WIDTH),
             A.Rotate(limit=35, p=1.0),
             A.HorizontalFlip(p=0.5),
             A.VerticalFlip(p=0.1),
+            A.CLAHE(clip_limit=(1.0, 2.0), tile_grid_size=(8, 8), p=1.0),
             A.Normalize(
                 mean=[0.0, 0.0, 0.0],
                 std=[1.0, 1.0, 1.0],
@@ -69,6 +103,7 @@ def main():
     val_transforms = A.Compose(
         [
             A.Resize(height=IMAGE_HEIGHT, width=IMAGE_WIDTH),
+            A.CLAHE(clip_limit=(1.0, 2.0), tile_grid_size=(8, 8), p=1.0),
             A.Normalize(
                 mean=[0.0, 0.0, 0.0],
                 std=[1.0, 1.0, 1.0],
@@ -83,23 +118,27 @@ def main():
     optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
 
     train_loader, val_loader = get_loaders(
-        TRAIN_IMG_DIR,
-        TRAIN_MASK_DIR,
-        VAL_IMG_DIR,
-        VAL_MASK_DIR,
+        train_img_dir,
+        train_mask_dir,
+        val_img_dir,
+        val_mask_dir,
         BATCH_SIZE,
         train_transform,
         val_transforms,
         NUM_WORKERS,
         PIN_MEMORY,
+        label_mode=TARGET_CLASS,
     )
 
     if LOAD_MODEL:
         load_checkpoint(torch.load("my_checkpoint.pth.tar"), model)
 
 
-    check_accuracy(val_loader, model, device=DEVICE)
     scaler = torch.cuda.amp.GradScaler()
+
+    # Metric history per epoch
+    train_top_hist, train_bot_hist = [], []
+    val_top_hist, val_bot_hist = [], []
 
     for epoch in range(NUM_EPOCHS):
         train_fn(train_loader, model, optimizer, loss_fn, scaler)
@@ -111,13 +150,43 @@ def main():
         }
         save_checkpoint(checkpoint)
 
-        # check accuracy
-        check_accuracy(val_loader, model, device=DEVICE)
+        # check accuracy (top/bottom diffs) on train and val (robust to None)
+        t_res = check_accuracy(train_loader, model, device=DEVICE)
+        if not isinstance(t_res, tuple) or len(t_res) != 3:
+            t_top, t_bot = float("nan"), float("nan")
+        else:
+            t_top, t_bot, _ = t_res
+        v_res = check_accuracy(val_loader, model, device=DEVICE)
+        if not isinstance(v_res, tuple) or len(v_res) != 3:
+            v_top, v_bot = float("nan"), float("nan")
+        else:
+            v_top, v_bot, _ = v_res
+        train_top_hist.append(t_top); train_bot_hist.append(t_bot)
+        val_top_hist.append(v_top);   val_bot_hist.append(v_bot)
 
         # print some examples to a folder
         save_predictions_as_imgs(
             val_loader, model, folder="saved_images/", device=DEVICE
         )
+
+    # Plot metric curves
+    try:
+        os.makedirs("saved_images", exist_ok=True)
+        epochs = list(range(1, NUM_EPOCHS + 1))
+        plt.figure(figsize=(8,5))
+        plt.plot(epochs, val_top_hist, label="Val top diff (px)")
+        plt.plot(epochs, val_bot_hist, label="Val bottom diff (px)")
+        plt.plot(epochs, train_top_hist, '--', label="Train top diff (px)")
+        plt.plot(epochs, train_bot_hist, '--', label="Train bottom diff (px)")
+        plt.xlabel("Epoch"); plt.ylabel("Pixels (lower is better)")
+        plt.title("Top/Bottom Row Differences over Epochs")
+        plt.legend()
+        plt.tight_layout()
+        plt.savefig("saved_images/accuracy_plot.png", dpi=150)
+        plt.close()
+        print("Saved metric plot to saved_images/accuracy_plot.png")
+    except Exception as e:
+        print(f"Could not save metric plot: {e}")
 
 
 if __name__ == "__main__":

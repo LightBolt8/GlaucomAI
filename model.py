@@ -1,6 +1,5 @@
 import torch
 import torch.nn as nn
-import torch.optim as optim
 import torchvision.transforms.functional as TF
 
 class DoubleConv(nn.Module):
