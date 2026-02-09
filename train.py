@@ -85,21 +85,16 @@ def main():
             "Expected '<...>/REFUGE2/{train,val}/{images,mask}'."
         )
 
-    train_transform = A.Compose(
-        [
-            A.Resize(height=IMAGE_HEIGHT, width=IMAGE_WIDTH),
-            A.Rotate(limit=35, p=1.0),
-            A.HorizontalFlip(p=0.5),
-            A.VerticalFlip(p=0.1),
-            A.CLAHE(clip_limit=(1.0, 2.0), tile_grid_size=(8, 8), p=1.0),
-            A.Normalize(
-                mean=[0.0, 0.0, 0.0],
-                std=[1.0, 1.0, 1.0],
-                max_pixel_value=255.0,
-            ),
-            ToTensorV2(),
-        ],
-    )
+    train_transform = A.Compose([
+        A.LongestMaxSize(max_size=256),
+        A.PadIfNeeded(256, 256, border_mode=0),
+        A.Rotate(limit=35, p=1.0),
+        A.HorizontalFlip(p=0.5),
+        A.VerticalFlip(p=0.1),
+        A.CLAHE(clip_limit=(1.0, 2.0), tile_grid_size=(8, 8), p=1.0),
+        A.Normalize(mean=[0,0,0], std=[1,1,1], max_pixel_value=255),
+        ToTensorV2(),
+    ])
 
     val_transforms = A.Compose(
         [
