@@ -16,9 +16,13 @@ from utils import (
     save_sample_comparisons,
 )
 
+import utils
+print("USING UTILS FROM:", utils.__file__)
+
 # Hyperparameters etc.
 LEARNING_RATE = 1e-4
 DEVICE = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu") #for mac
+print("DEVICE:", DEVICE)
 BATCH_SIZE = 16
 NUM_EPOCHS = 3 #prob more for final run, but keep low for testing
 NUM_WORKERS = 2
@@ -30,15 +34,15 @@ LOAD_MODEL = False
 TARGET_CLASS = "cup"
 CHECKPOINT_NAME = f"checkpoint_{TARGET_CLASS}.pth.tar"
 
-def train_fn(loader, model, optimizer, loss_fn, scaler):
-    loop = tqdm(loader)
+def train_fn(train_loader, model, optimizer, loss_fn, scaler, use_cuda_amp):
+    loop = tqdm(train_loader)
 
     for batch_idx, (data, targets) in enumerate(loop):
         data = data.to(device=DEVICE)
         targets = targets.float().unsqueeze(1).to(device=DEVICE)
 
         # forward
-        with torch.cuda.amp.autocast():
+        with torch.cuda.amp.autocast(enabled=use_cuda_amp):
             predictions = model(data)
             loss = loss_fn(predictions, targets)
 
@@ -123,17 +127,17 @@ def main():
     )
 
     if LOAD_MODEL:
-        load_checkpoint(torch.load("my_checkpoint.pth.tar"), model)
+        load_checkpoint(torch.load(CHECKPOINT_NAME, map_location=DEVICE), model)
 
-
-    scaler = torch.cuda.amp.GradScaler()
+    use_cuda_amp = (DEVICE == "cuda")
+    scaler = torch.cuda.amp.GradScaler(enabled=use_cuda_amp)
 
     # Metric history per epoch
     train_top_hist, train_bot_hist = [], []
     val_top_hist, val_bot_hist = [], []
 
     for epoch in range(NUM_EPOCHS):
-        train_fn(train_loader, model, optimizer, loss_fn, scaler)
+        train_fn(train_loader, model, optimizer, loss_fn, scaler, use_cuda_amp)
 
         checkpoint = {"state_dict": model.state_dict(),
                     "optimizer": optimizer.state_dict()}
@@ -149,18 +153,18 @@ def main():
         val_top_hist.append(v_top);   val_bot_hist.append(v_bot)
 
         # check accuracy (top/bottom diffs) on train and val (robust to None)
-        t_res = check_accuracy(train_loader, model, device=DEVICE)
-        if not isinstance(t_res, tuple) or len(t_res) != 3:
-            t_top, t_bot = float("nan"), float("nan")
-        else:
-            t_top, t_bot, _ = t_res
-        v_res = check_accuracy(val_loader, model, device=DEVICE)
-        if not isinstance(v_res, tuple) or len(v_res) != 3:
-            v_top, v_bot = float("nan"), float("nan")
-        else:
-            v_top, v_bot, _ = v_res
-        train_top_hist.append(t_top); train_bot_hist.append(t_bot)
-        val_top_hist.append(v_top);   val_bot_hist.append(v_bot)
+        # t_res = check_accuracy(train_loader, model, device=DEVICE)
+        # if not isinstance(t_res, tuple) or len(t_res) != 3:
+        #     t_top, t_bot = float("nan"), float("nan")
+        # else:
+        #     t_top, t_bot, _ = t_res
+        # v_res = check_accuracy(val_loader, model, device=DEVICE)
+        # if not isinstance(v_res, tuple) or len(v_res) != 3:
+        #     v_top, v_bot = float("nan"), float("nan")
+        # else:
+        #     v_top, v_bot, _ = v_res
+        # train_top_hist.append(t_top); train_bot_hist.append(t_bot)
+        # val_top_hist.append(v_top);   val_bot_hist.append(v_bot)
 
         # print some examples to a folder
         save_predictions_as_imgs(

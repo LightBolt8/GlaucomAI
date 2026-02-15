@@ -57,12 +57,16 @@ def get_loaders(
 
     return train_loader, val_loader
 
-def check_accuracy(loader, model, device="cuda"):
-    # Cup pixel-accuracy counters (binary: foreground vs background)
+def check_accuracy(loader, model, device="cpu"):
     total_correct_pixels = 0
     total_pixels = 0
+
+    # Dice/IoU accumulators
+    dice_sum = 0.0
+    iou_sum = 0.0
+    dice_count = 0
+
     def top_bottom_indices(binary_mask_hw: torch.Tensor):
-        # binary_mask_hw: (H, W) boolean/byte tensor
         rows_any = binary_mask_hw.any(dim=1)  # (H,)
         idx = torch.nonzero(rows_any, as_tuple=False).squeeze(-1)
         if idx.numel() == 0:
@@ -71,44 +75,75 @@ def check_accuracy(loader, model, device="cuda"):
 
     total_top_diff = 0.0
     total_bottom_diff = 0.0
-    num_samples = 0
+    num_samples_tb = 0
+
     model.eval()
+    eps = 1e-8
 
     with torch.no_grad():
         for x, y in loader:
             x = x.to(device)
-            y = y.to(device).unsqueeze(1)
-            preds = torch.sigmoid(model(x)) > 0.5
-            y_bin = y > 0.5
-            # Accumulate pixel accuracy
+            y = y.to(device).unsqueeze(1)  # (B,1,H,W)
+
+            preds = (torch.sigmoid(model(x)) > 0.5)
+            y_bin = (y > 0.5)
+
+            # Pixel accuracy
             total_correct_pixels += (preds == y_bin).sum().item()
             total_pixels += preds.numel()
 
-            bsz = preds.shape[0]
-            for i in range(bsz):
+            # Dice/IoU per-sample (foreground class)
+            # Flatten per sample
+            p = preds.float().view(preds.shape[0], -1)
+            t = y_bin.float().view(y_bin.shape[0], -1)
+
+            intersection = (p * t).sum(dim=1)
+            p_sum = p.sum(dim=1)
+            t_sum = t.sum(dim=1)
+            union = p_sum + t_sum - intersection
+
+            dice = (2.0 * intersection + eps) / (p_sum + t_sum + eps)
+            iou = (intersection + eps) / (union + eps)
+
+            dice_sum += dice.sum().item()
+            iou_sum += iou.sum().item()
+            dice_count += preds.shape[0]
+
+            # Top/bottom row diffs
+            for i in range(preds.shape[0]):
                 pred_mask = preds[i, 0].bool()
                 gt_mask = y_bin[i, 0].bool()
                 pt, pb = top_bottom_indices(pred_mask)
                 gt_t, gt_b = top_bottom_indices(gt_mask)
                 if pt is None or gt_t is None:
-                    # Skip samples without any foreground in either prediction or ground truth
                     continue
                 total_top_diff += abs(pt - gt_t)
                 total_bottom_diff += abs(pb - gt_b)
-                num_samples += 1
+                num_samples_tb += 1
 
-    if num_samples == 0:
+    # Print + return
+    if num_samples_tb == 0:
+        avg_top_diff = float("nan")
+        avg_bottom_diff = float("nan")
         print("No valid samples with foreground to compute top/bottom differences.")
     else:
-        avg_top_diff = total_top_diff / num_samples
-        avg_bottom_diff = total_bottom_diff / num_samples
-        print(f"Avg top row difference (pixels): {avg_top_diff:.2f} over {num_samples} samples")
-        print(f"Avg bottom row difference (pixels): {avg_bottom_diff:.2f} over {num_samples} samples")
-    # Print cup pixel accuracy (percent) if any pixels were evaluated
+        avg_top_diff = total_top_diff / num_samples_tb
+        avg_bottom_diff = total_bottom_diff / num_samples_tb
+        print(f"Avg top row difference (pixels): {avg_top_diff:.2f} over {num_samples_tb} samples")
+        print(f"Avg bottom row difference (pixels): {avg_bottom_diff:.2f} over {num_samples_tb} samples")
+
+    cup_acc = float("nan")
     if total_pixels > 0:
         cup_acc = 100.0 * total_correct_pixels / total_pixels
-        print(f"Cup pixel accuracy: {cup_acc:.2f}%")
+        print(f"Pixel accuracy: {cup_acc:.2f}%")
+
+    avg_dice = dice_sum / max(dice_count, 1)
+    avg_iou = iou_sum / max(dice_count, 1)
+    print(f"Dice (foreground): {avg_dice:.4f}")
+    print(f"IoU  (foreground): {avg_iou:.4f}")
+
     model.train()
+    return avg_top_diff, avg_bottom_diff, cup_acc, avg_dice, avg_iou
 
 def save_predictions_as_imgs(
     loader, model, folder="saved_images/", device="cuda"
