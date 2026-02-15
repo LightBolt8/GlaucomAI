@@ -18,16 +18,17 @@ from utils import (
 
 # Hyperparameters etc.
 LEARNING_RATE = 1e-4
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu") #for mac
 BATCH_SIZE = 16
-NUM_EPOCHS = 3
+NUM_EPOCHS = 3 #prob more for final run, but keep low for testing
 NUM_WORKERS = 2
-IMAGE_HEIGHT = 160  # 1280 originally
-IMAGE_WIDTH = 240  # 1918 originally
+IMAGE_HEIGHT = 256 #1280 originally
+IMAGE_WIDTH = 256 #1918 originally
 PIN_MEMORY = True
 LOAD_MODEL = False
 # Target class for mask generation: "cup", "disc", or "binary" (cup OR disc)
 TARGET_CLASS = "cup"
+CHECKPOINT_NAME = f"checkpoint_{TARGET_CLASS}.pth.tar"
 
 def train_fn(loader, model, optimizer, loss_fn, scaler):
     loop = tqdm(loader)
@@ -96,18 +97,13 @@ def main():
         ToTensorV2(),
     ])
 
-    val_transforms = A.Compose(
-        [
-            A.Resize(height=IMAGE_HEIGHT, width=IMAGE_WIDTH),
-            A.CLAHE(clip_limit=(1.0, 2.0), tile_grid_size=(8, 8), p=1.0),
-            A.Normalize(
-                mean=[0.0, 0.0, 0.0],
-                std=[1.0, 1.0, 1.0],
-                max_pixel_value=255.0,
-            ),
-            ToTensorV2(),
-        ],
-    )
+    val_transforms = A.Compose([
+        A.LongestMaxSize(max_size=256),
+        A.PadIfNeeded(256, 256, border_mode=0),
+        A.CLAHE(clip_limit=(1.0, 2.0), tile_grid_size=(8, 8), p=1.0),
+        A.Normalize(mean=[0,0,0], std=[1,1,1], max_pixel_value=255),
+        ToTensorV2(),
+    ])
 
     model = UNET(in_channels=3, out_channels=1).to(DEVICE)
     loss_fn = nn.BCEWithLogitsLoss()
@@ -139,12 +135,18 @@ def main():
     for epoch in range(NUM_EPOCHS):
         train_fn(train_loader, model, optimizer, loss_fn, scaler)
 
-        # save model
-        checkpoint = {
-            "state_dict": model.state_dict(),
-            "optimizer":optimizer.state_dict(),
-        }
-        save_checkpoint(checkpoint)
+        checkpoint = {"state_dict": model.state_dict(),
+                    "optimizer": optimizer.state_dict()}
+        save_checkpoint(checkpoint, filename=CHECKPOINT_NAME)
+
+        print("Train metrics:")
+        t_top, t_bot, t_acc, t_dice, t_iou = check_accuracy(train_loader, model, device=DEVICE)
+
+        print("Val metrics:")
+        v_top, v_bot, v_acc, v_dice, v_iou = check_accuracy(val_loader, model, device=DEVICE)
+
+        train_top_hist.append(t_top); train_bot_hist.append(t_bot)
+        val_top_hist.append(v_top);   val_bot_hist.append(v_bot)
 
         # check accuracy (top/bottom diffs) on train and val (robust to None)
         t_res = check_accuracy(train_loader, model, device=DEVICE)
