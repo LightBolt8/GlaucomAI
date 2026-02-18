@@ -155,10 +155,17 @@ def save_predictions_as_imgs(
         with torch.no_grad():
             preds = torch.sigmoid(model(x))
             preds = (preds > 0.5).float()
-        torchvision.utils.save_image(
-            preds, f"{folder}/pred_{idx}.png"
-        )
-        torchvision.utils.save_image(y.unsqueeze(1), f"{folder}{idx}.png")
+        # Original + cup prediction side by side for each sample in the batch
+        for i in range(x.shape[0]):
+            orig = x[i]  # (C, H, W)
+            pred = preds[i]  # (1, H, W)
+            if orig.shape[0] == 1:
+                orig = orig.repeat(3, 1, 1)
+            pred = pred.repeat(3, 1, 1)
+            grid = torchvision.utils.make_grid([orig, pred], nrow=2, padding=4)
+            torchvision.utils.save_image(grid, f"{folder}/batch{idx}_sample{i}.png")
+        # Also save ground truth for reference (optional)
+        torchvision.utils.save_image(y.unsqueeze(1), f"{folder}/gt_{idx}.png")
 
     model.train()
 

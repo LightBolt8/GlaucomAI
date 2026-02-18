@@ -24,11 +24,11 @@ print("USING UTILS FROM:", utils.__file__)
 LEARNING_RATE = 1e-4
 DEVICE = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu") #for mac
 print("DEVICE:", DEVICE)
-BATCH_SIZE = 4 #16
+BATCH_SIZE = 8 #16
 NUM_EPOCHS = 2 #prob more for final run, but keep low for testing
 NUM_WORKERS = 0
-IMAGE_HEIGHT = 512 #1280 originally
-IMAGE_WIDTH = 512 #1918 originally
+IMAGE_HEIGHT = 384 #1280 originally
+IMAGE_WIDTH = 384 #1918 originally
 PIN_MEMORY = True
 LOAD_MODEL = False
 # Target class for mask generation: "cup", "disc", or "binary" (cup OR disc)
