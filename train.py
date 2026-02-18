@@ -23,9 +23,9 @@ print("USING UTILS FROM:", utils.__file__)
 LEARNING_RATE = 1e-4
 DEVICE = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu") #for mac
 print("DEVICE:", DEVICE)
-BATCH_SIZE = 16
-NUM_EPOCHS = 3 #prob more for final run, but keep low for testing
-NUM_WORKERS = 2
+BATCH_SIZE = 4 #16
+NUM_EPOCHS = 4 #prob more for final run, but keep low for testing
+NUM_WORKERS = 0
 IMAGE_HEIGHT = 256 #1280 originally
 IMAGE_WIDTH = 256 #1918 originally
 PIN_MEMORY = True
@@ -36,24 +36,36 @@ CHECKPOINT_NAME = f"checkpoint_{TARGET_CLASS}.pth.tar"
 
 def train_fn(train_loader, model, optimizer, loss_fn, scaler, use_cuda_amp):
     loop = tqdm(train_loader)
+    total_loss = 0.0
 
     for batch_idx, (data, targets) in enumerate(loop):
         data = data.to(device=DEVICE)
         targets = targets.float().unsqueeze(1).to(device=DEVICE)
 
-        # forward
-        with torch.cuda.amp.autocast(enabled=use_cuda_amp):
+        # Forward
+        if use_cuda_amp:
+            with torch.cuda.amp.autocast(enabled=use_cuda_amp):
+                predictions = model(data)
+                loss = loss_fn(predictions, targets)
+        else:
             predictions = model(data)
             loss = loss_fn(predictions, targets)
 
-        # backward
+        # Backward
         optimizer.zero_grad()
-        scaler.scale(loss).backward()
-        scaler.step(optimizer)
-        scaler.update()
+        if use_cuda_amp:
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
+        else:
+            loss.backward()
+            optimizer.step()
 
-        # update tqdm loop
+        total_loss += loss.item()
         loop.set_postfix(loss=loss.item())
+
+    avg_loss = total_loss / len(train_loader)
+    return avg_loss
 
 
 def main():
@@ -132,16 +144,43 @@ def main():
     use_cuda_amp = (DEVICE == "cuda")
     scaler = torch.cuda.amp.GradScaler(enabled=use_cuda_amp)
 
+    def compute_val_loss(loader, model, loss_fn):
+        model.eval()
+        total_loss = 0.0
+        with torch.no_grad():
+            for x, y in loader:
+                x = x.to(DEVICE)
+                y = y.float().unsqueeze(1).to(DEVICE)
+
+                preds = model(x)
+                loss = loss_fn(preds, y)
+                total_loss += loss.item()
+
+        model.train()
+        return total_loss / len(loader)
+
     # Metric history per epoch
     train_top_hist, train_bot_hist = [], []
     val_top_hist, val_bot_hist = [], []
+    train_loss_hist = []
+    val_loss_hist = []
+    train_dice_hist, val_dice_hist = [], []
+    train_iou_hist,  val_iou_hist  = [], []
+
+    os.makedirs("saved_images", exist_ok=True)
+    os.makedirs("saved_images/comparisons", exist_ok=True)
 
     for epoch in range(NUM_EPOCHS):
-        train_fn(train_loader, model, optimizer, loss_fn, scaler, use_cuda_amp)
+        print(f"\nEpoch [{epoch+1}/{NUM_EPOCHS}]")
 
-        checkpoint = {"state_dict": model.state_dict(),
-                    "optimizer": optimizer.state_dict()}
-        save_checkpoint(checkpoint, filename=CHECKPOINT_NAME)
+        train_loss = train_fn(train_loader, model, optimizer, loss_fn, scaler, use_cuda_amp)
+        train_loss_hist.append(train_loss)
+
+        print(f"Average Train Loss: {train_loss:.4f}")
+        val_loss = compute_val_loss(val_loader, model, loss_fn)
+        val_loss_hist.append(val_loss)
+
+        print(f"Average Val Loss: {val_loss:.4f}")
 
         print("Train metrics:")
         t_top, t_bot, t_acc, t_dice, t_iou = check_accuracy(train_loader, model, device=DEVICE)
@@ -149,8 +188,16 @@ def main():
         print("Val metrics:")
         v_top, v_bot, v_acc, v_dice, v_iou = check_accuracy(val_loader, model, device=DEVICE)
 
+        checkpoint = {"state_dict": model.state_dict(), "optimizer": optimizer.state_dict()}
+        save_checkpoint(checkpoint, filename=CHECKPOINT_NAME)
+
+
         train_top_hist.append(t_top); train_bot_hist.append(t_bot)
         val_top_hist.append(v_top);   val_bot_hist.append(v_bot)
+        train_dice_hist.append(t_dice)
+        val_dice_hist.append(v_dice)
+        train_iou_hist.append(t_iou)
+        val_iou_hist.append(v_iou)
 
         # check accuracy (top/bottom diffs) on train and val (robust to None)
         # t_res = check_accuracy(train_loader, model, device=DEVICE)
@@ -167,30 +214,57 @@ def main():
         # val_top_hist.append(v_top);   val_bot_hist.append(v_bot)
 
         # print some examples to a folder
-        save_predictions_as_imgs(
-            val_loader, model, folder="saved_images/", device=DEVICE
-        )
-        # Save 3 random side-by-side comparisons (image | GT | Pred)
-        save_sample_comparisons(
-            val_loader, model, folder="saved_images/comparisons/", device=DEVICE, num_samples=3
-        )
+        if epoch == NUM_EPOCHS - 1:
+            save_predictions_as_imgs(
+                val_loader, model, folder="saved_images/", device=DEVICE
+            )
+            # Save 3 random side-by-side comparisons (image | GT | Pred)
+            save_sample_comparisons(
+                val_loader, model, folder="saved_images/comparisons/", device=DEVICE, num_samples=3
+            )
 
     # Plot metric curves
     try:
-        os.makedirs("saved_images", exist_ok=True)
         epochs = list(range(1, NUM_EPOCHS + 1))
+        #loss curve
         plt.figure(figsize=(8,5))
-        plt.plot(epochs, val_top_hist, label="Val top diff (px)")
-        plt.plot(epochs, val_bot_hist, label="Val bottom diff (px)")
-        plt.plot(epochs, train_top_hist, '--', label="Train top diff (px)")
-        plt.plot(epochs, train_bot_hist, '--', label="Train bottom diff (px)")
-        plt.xlabel("Epoch"); plt.ylabel("Pixels (lower is better)")
-        plt.title("Top/Bottom Row Differences over Epochs")
+        plt.plot(epochs, train_loss_hist, label="Train Loss")
+        plt.plot(epochs, val_loss_hist, label="Val Loss")
+        plt.xlabel("Epoch")
+        plt.ylabel("BCE Loss")
+        plt.title("Loss Curve")
         plt.legend()
         plt.tight_layout()
-        plt.savefig("saved_images/accuracy_plot.png", dpi=150)
+        plt.savefig("saved_images/loss_curve.png", dpi=150)
         plt.close()
-        print("Saved metric plot to saved_images/accuracy_plot.png")
+        print("Saved loss curve to saved_images/loss_curve.png")
+        os.makedirs("saved_images", exist_ok=True)
+
+        # Dice curve
+        plt.figure(figsize=(8,5))
+        plt.plot(epochs, train_dice_hist, label="Train Dice")
+        plt.plot(epochs, val_dice_hist, label="Val Dice")
+        plt.xlabel("Epoch")
+        plt.ylabel("Dice")
+        plt.title("Dice Curve")
+        plt.legend()
+        plt.tight_layout()
+        plt.savefig("saved_images/dice_curve.png", dpi=150)
+        plt.close()
+        print("Saved dice curve to saved_images/dice_curve.png")
+
+        # IoU curve
+        plt.figure(figsize=(8,5))
+        plt.plot(epochs, train_iou_hist, label="Train IoU")
+        plt.plot(epochs, val_iou_hist, label="Val IoU")
+        plt.xlabel("Epoch")
+        plt.ylabel("IoU")
+        plt.title("IoU Curve")
+        plt.legend()
+        plt.tight_layout()
+        plt.savefig("saved_images/iou_curve.png", dpi=150)
+        plt.close()
+        print("Saved IoU curve to saved_images/iou_curve.png")
     except Exception as e:
         print(f"Could not save metric plot: {e}")
 
