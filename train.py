@@ -23,11 +23,11 @@ import utils
 print("USING UTILS FROM:", utils.__file__)
 
 # Hyperparameters etc.
-LEARNING_RATE = 1e-4
+LEARNING_RATE = 5e-5
 DEVICE = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu") #for mac
 print("DEVICE:", DEVICE)
 BATCH_SIZE = 4 #16
-NUM_EPOCHS = 1 #prob more for final run, but keep low for testing
+NUM_EPOCHS = 50 #prob more for final run, but keep low for testing
 NUM_WORKERS = 0
 IMAGE_HEIGHT = 256 #1280 originally
 IMAGE_WIDTH = 256 #1918 originally
@@ -53,7 +53,7 @@ def train_fn(train_loader, model, optimizer, loss_fn, scaler, use_cuda_amp):
     total_loss = 0.0
     printed_stats = False
 
-    for batch_idx, (data, targets) in enumerate(loop):
+    for batch_idx, (data, targets, _) in enumerate(loop):
         data = data.to(device=DEVICE)
         targets = targets.float().unsqueeze(1).to(device=DEVICE)
 
@@ -253,7 +253,7 @@ def main():
         model.eval()
         total_loss = 0.0
         with torch.no_grad():
-            for x, y in loader:
+            for x, y, _ in loader:
                 x = x.to(DEVICE)
                 y = y.float().unsqueeze(1).to(DEVICE)
 
