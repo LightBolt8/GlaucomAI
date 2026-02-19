@@ -162,28 +162,38 @@ def save_predictions_as_imgs(
 
     model.train()
 
-def save_sample_comparisons(
-    loader, model, folder="saved_images/comparisons/", device="cuda", num_samples=3
-):
+def save_sample_comparisons(loader, model, folder="saved_images/comparisons/", device="cuda", num_samples=3):
     os.makedirs(folder, exist_ok=True)
     model.eval()
     saved = 0
     with torch.no_grad():
         for x, y in loader:
-            x = x.to(device=device)
-            y = y.to(device=device)  # shape: (B, H, W)
+            x = x.to(device=device)         # (B,C,H,W) where C can be 1 or 3
+            y = y.to(device=device)         # (B,H,W)
             preds = (torch.sigmoid(model(x)) > 0.5).float()  # (B,1,H,W)
+
             for i in range(x.shape[0]):
                 if saved >= num_samples:
                     break
-                img = x[i]  # (3,H,W) in [0,1]
-                gt = y[i].unsqueeze(0)  # (1,H,W)
-                pr = preds[i]  # (1,H,W)
+
+                img = x[i]                  # (C,H,W)
+                gt  = y[i].unsqueeze(0)     # (1,H,W)
+                pr  = preds[i]              # (1,H,W)
+
+                # --- ensure all are 3-channel for visualization ---
+                if img.shape[0] == 1:
+                    img3 = img.repeat(3, 1, 1)
+                else:
+                    img3 = img
+
                 gt3 = gt.repeat(3, 1, 1)
                 pr3 = pr.repeat(3, 1, 1)
-                grid = torchvision.utils.make_grid([img, gt3, pr3], nrow=3)
+                # -----------------------------------------------
+
+                grid = torchvision.utils.make_grid([img3, gt3, pr3], nrow=3)
                 torchvision.utils.save_image(grid, f"{folder}/sample_{saved}.png")
                 saved += 1
+
             if saved >= num_samples:
                 break
     model.train()
