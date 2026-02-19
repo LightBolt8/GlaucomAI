@@ -4,6 +4,8 @@ import torchvision
 from dataset import RefugeDataset
 from torch.utils.data import DataLoader
 
+THRESHOLD = 0.5
+
 def save_checkpoint(state, filename="my_checkpoint.pth.tar"):
     print("=> Saving checkpoint")
     torch.save(state, filename)
@@ -85,7 +87,7 @@ def check_accuracy(loader, model, device="cpu"):
             x = x.to(device)
             y = y.to(device).unsqueeze(1)  # (B,1,H,W)
 
-            preds = (torch.sigmoid(model(x)) > 0.5)
+            preds = (torch.sigmoid(model(x)) > THRESHOLD)
             y_bin = (y > 0.5)
 
             # Pixel accuracy
@@ -154,7 +156,7 @@ def save_predictions_as_imgs(
         x = x.to(device=device)
         with torch.no_grad():
             preds = torch.sigmoid(model(x))
-            preds = (preds > 0.5).float()
+            preds = (preds > THRESHOLD).float()
         # Original + cup prediction side by side for each sample in the batch
         for i in range(x.shape[0]):
             orig = x[i]  # (C, H, W)
@@ -177,7 +179,7 @@ def save_sample_comparisons(loader, model, folder="saved_images/comparisons/", d
         for x, y in loader:
             x = x.to(device=device)         # (B,C,H,W) where C can be 1 or 3
             y = y.to(device=device)         # (B,H,W)
-            preds = (torch.sigmoid(model(x)) > 0.5).float()  # (B,1,H,W)
+            preds = (torch.sigmoid(model(x)) > THRESHOLD).float()  # (B,1,H,W)
 
             for i in range(x.shape[0]):
                 if saved >= num_samples:
@@ -190,6 +192,10 @@ def save_sample_comparisons(loader, model, folder="saved_images/comparisons/", d
                 # --- ensure all are 3-channel for visualization ---
                 if img.shape[0] == 1:
                     img3 = img.repeat(3, 1, 1)
+                elif img.shape[0] == 2:
+                    # Add a zeroed-out Blue channel to make it (3, H, W)
+                    blue_channel = torch.zeros((1, img.shape[1], img.shape[2]), device=img.device)
+                    img3 = torch.cat([img, blue_channel], dim=0)
                 else:
                     img3 = img
 

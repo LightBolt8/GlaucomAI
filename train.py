@@ -8,6 +8,8 @@ import torch.nn as nn
 import torch.optim as optim
 from model import UNET
 import cv2
+import numpy as np
+
 from utils import (
     load_checkpoint,
     save_checkpoint,
@@ -24,16 +26,27 @@ print("USING UTILS FROM:", utils.__file__)
 LEARNING_RATE = 1e-4
 DEVICE = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu") #for mac
 print("DEVICE:", DEVICE)
-BATCH_SIZE = 8 #16
-NUM_EPOCHS = 2 #prob more for final run, but keep low for testing
+BATCH_SIZE = 4 #16
+NUM_EPOCHS = 1 #prob more for final run, but keep low for testing
 NUM_WORKERS = 0
-IMAGE_HEIGHT = 384 #1280 originally
-IMAGE_WIDTH = 384 #1918 originally
+IMAGE_HEIGHT = 256 #1280 originally
+IMAGE_WIDTH = 256 #1918 originally
 PIN_MEMORY = True
 LOAD_MODEL = False
 # Target class for mask generation: "cup", "disc", or "binary" (cup OR disc)
 TARGET_CLASS = "cup"
 CHECKPOINT_NAME = f"checkpoint_{TARGET_CLASS}.pth.tar"
+
+# --- helper: turn RG (H,W,2) into RGB-like (H,W,3) by adding a dummy channel ---
+def add_dummy_channel(image, **kwargs):
+    """
+    Albumentations-compatible. If image is HxWx2, append a zero channel -> HxWx3.
+    If already HxWx3, leave it alone.
+    """
+    if image.ndim == 3 and image.shape[2] == 2:
+        dummy = np.zeros((image.shape[0], image.shape[1], 1), dtype=image.dtype)
+        image = np.concatenate([image, dummy], axis=2)
+    return image
 
 def train_fn(train_loader, model, optimizer, loss_fn, scaler, use_cuda_amp):
     loop = tqdm(train_loader)
@@ -98,33 +111,49 @@ class BCEDiceLoss(nn.Module):
 
         return bce + dice_loss
 
-def visualize_augmentations(loader, folder="debug_viz"):
-    os.makedirs(folder, exist_ok=True)
-    # Get one batch
-    images, masks = next(iter(loader))
-    
-    for i in range(min(len(images), 4)): # Look at first 4 images
-        img = images[i][0].cpu().numpy() # Get Red channel
-        mask = masks[i].cpu().numpy()
-        
-        plt.figure(figsize=(12, 4))
-        
-        plt.subplot(1, 3, 1)
-        plt.title("Red Channel (Input)")
-        plt.imshow(img, cmap='gray')
-        
-        plt.subplot(1, 3, 2)
-        plt.title("Cup Mask (Target)")
-        plt.imshow(mask, cmap='gray')
-        
-        plt.subplot(1, 3, 3)
-        plt.title("Overlay")
-        plt.imshow(img, cmap='gray')
-        plt.imshow(mask, cmap='jet', alpha=0.3) # Mask glows over image
-        
-        plt.savefig(f"{folder}/batch_check_{i}.png")
-        plt.close()
-    print(f"Check the '{folder}' folder to verify your data looks right!")
+# def visualize_augmentations(loader, folder="debug_viz"):
+#     os.makedirs(folder, exist_ok=True)
+
+#     images, masks = next(iter(loader))
+#     print("DEBUG batch shapes:", images.shape, masks.shape)  # <-- key
+
+#     for i in range(min(len(images), 4)):
+#         # images[i]: (C,H,W) -> (H,W,C)
+#         img = images[i].permute(1, 2, 0).cpu().numpy()
+#         mask = masks[i].cpu().numpy()
+
+#         # Matplotlib needs (H,W,3) or (H,W) or (H,W,4)
+#         if img.shape[2] == 2:
+#             dummy = np.zeros((img.shape[0], img.shape[1], 1), dtype=img.dtype)
+#             img_rgb = np.concatenate([img, dummy], axis=2)  # -> (H,W,3)
+#         elif img.shape[2] == 3:
+#             img_rgb = img
+#         elif img.shape[2] == 1:
+#             img_rgb = np.repeat(img, 3, axis=2)
+#         else:
+#             img_rgb = img[:, :, :3]  # fallback
+
+#         img_rgb = np.clip(img_rgb, 0, 1)
+
+#         plt.figure(figsize=(12, 4))
+
+#         plt.subplot(1, 3, 1)
+#         plt.title("Input (visualized as 3ch)")
+#         plt.imshow(img_rgb)
+
+#         plt.subplot(1, 3, 2)
+#         plt.title(f"{TARGET_CLASS.capitalize()} Mask")
+#         plt.imshow(mask, cmap="gray")
+
+#         plt.subplot(1, 3, 3)
+#         plt.title("Overlay")
+#         plt.imshow(img_rgb)
+#         plt.imshow(mask, cmap="jet", alpha=0.3)
+
+#         plt.savefig(f"{folder}/batch_check_{i}.png")
+#         plt.close()
+
+#     print(f"Saved debug images to '{folder}/'")
 
 def main():
     try:
@@ -154,6 +183,10 @@ def main():
 
     train_img_dir, train_mask_dir = resolve_split_dirs(kaggle_path, "train")
     val_img_dir, val_mask_dir = resolve_split_dirs(kaggle_path, "val")
+
+    print("VAL IMG DIR:", val_img_dir)
+    print("VAL MASK DIR:", val_mask_dir)
+
     if not (train_img_dir and train_mask_dir and val_img_dir and val_mask_dir):
         raise RuntimeError(
             "Could not locate REFUGE2 split folders under KaggleHub path. "
@@ -161,37 +194,36 @@ def main():
         )
 
     train_transform = A.Compose([
-        A.LongestMaxSize(max_size=512),
+        A.LongestMaxSize(max_size=256),
         A.PadIfNeeded(
-        min_height=512,
-        min_width=512,
-        border_mode=cv2.BORDER_CONSTANT,
-        fill = 0,#fill=(255, 255, 255),   # image padding color (black seems to work better than white for this dataset, maybe because of the large black borders in some images?)
-        fill_mask=0,            # mask padding value
+            min_height=256, min_width=256,
+            border_mode=cv2.BORDER_CONSTANT,
+            fill=0, fill_mask=0,
         ),
-        #A.Rotate(limit=20, p=0.5, border_mode=cv2.BORDER_CONSTANT, fill=255, fill_mask=0),
         A.HorizontalFlip(p=0.5),
         A.VerticalFlip(p=0.1),
         A.CLAHE(clip_limit=(1.0, 2.0), tile_grid_size=(8, 8), p=1.0),
-        A.Normalize(mean=[0], std=[1], max_pixel_value=255),
+        A.Lambda(image=add_dummy_channel),
+        # Use 3 values for mean/std to match the 3-channel input
+        A.Normalize(mean=[0, 0, 0], std=[1, 1, 1], max_pixel_value=255),
         ToTensorV2(),
     ])
 
     val_transforms = A.Compose([#A.Resize(256, 256), #don't distort aspect ratio for val, just longest max size
-        A.LongestMaxSize(max_size=512),
+        A.LongestMaxSize(max_size=256),
         A.PadIfNeeded(
-        min_height=512,
-        min_width=512,
+        min_height=256,
+        min_width=256,
         border_mode=cv2.BORDER_CONSTANT,
-        fill = 255,#fill=(255, 255, 255),   # image padding color
+        fill = 0,#fill=(255, 255, 255),   # image padding color
         fill_mask=0,            # mask padding value
         ),
-        A.CLAHE(clip_limit=(1.0, 2.0), tile_grid_size=(8, 8), p=1.0),
-        A.Normalize(mean=[0], std=[1], max_pixel_value=255),
+        A.CLAHE(clip_limit=(1.0, 2.0), tile_grid_size=(8, 8), p=1.0),A.Lambda(image=add_dummy_channel),
+        A.Normalize(mean=[0,0,0], std=[1,1,1], max_pixel_value=255),
         ToTensorV2(),
     ])
 
-    model = UNET(in_channels=1, out_channels=1).to(DEVICE)
+    model = UNET(in_channels=3, out_channels=1).to(DEVICE)
     loss_fn = BCEDiceLoss() #loss_fn = nn.BCEWithLogitsLoss()
     optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
 

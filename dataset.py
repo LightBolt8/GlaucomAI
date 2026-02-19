@@ -2,7 +2,7 @@ import os
 from PIL import Image
 from torch.utils.data import Dataset
 import numpy as np
-
+import torch
 
 class RefugeDataset(Dataset):
     """
@@ -49,20 +49,30 @@ class RefugeDataset(Dataset):
         img_path = os.path.join(self.image_dir, image_name)
         mask_path = self._mask_map[base]
 
-        image_rgb = np.array(Image.open(img_path).convert("RGB"), dtype=np.uint8)
-        image = image_rgb[:, :, 0]  # red channel
-
+        # 1. Load FULL RGB for Albumentations (CLAHE/Normalize need 3 channels)
+        image = np.array(Image.open(img_path).convert("RGB"), dtype=np.uint8)
         mask_raw = np.array(Image.open(mask_path).convert("L"), dtype=np.uint8)
 
-        if self.label_mode == "cup":
-            mask = (mask_raw == 0).astype(np.float32)  # if bg is 255
-        elif self.label_mode == "disc":
-            mask = (mask_raw != 255).astype(np.float32)
-        else:
-            mask = (mask_raw != 255).astype(np.float32)
+        #if index == 0:  # only print once
+            #print("Unique mask values:", np.unique(mask_raw))
 
+        # 2. Label Logic
+        if self.label_mode == "cup":
+            mask = (mask_raw == 0).astype(np.float32) 
+        elif self.label_mode == "disc":
+            # Disc = cup (0) OR disc rim (128)
+            mask = ((mask_raw == 0) | (mask_raw == 128)).astype(np.float32)
+        else:
+            mask = (mask_raw != 255).astype(np.float32)  # anything not background
+
+        # 3. Apply Transforms on the 3-channel image
         if self.transform is not None:
             aug = self.transform(image=image, mask=mask)
             image, mask = aug["image"], aug["mask"]
 
-        return image, mask
+        # 4. Keep 3 channels total: R,G plus dummy channel
+        image = image[:2, :, :]                # (2,H,W)
+        dummy = torch.zeros_like(image[:1])    # (1,H,W)
+        image = torch.cat([image, dummy], dim=0)  # (3,H,W)
+
+        return image, mask, image_name
