@@ -3,3 +3,4 @@
 *CupUNET.pt filter=lfs diff=lfs merge=lfs -text
 *DiscUNET.pt filter=lfs diff=lfs merge=lfs -text
 CupUNET.pt filter=lfs diff=lfs merge=lfs -text
+DiscUNET.pt filter=lfs diff=lfs merge=lfs -text
