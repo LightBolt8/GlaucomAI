@@ -7,12 +7,20 @@
 	objects = {
 
 /* Begin PBXFileReference section */
+<<<<<<< HEAD
 		F51BA89F2F4FCAF7007BA5E0 /* GlaucomAI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GlaucomAI.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F51BA8C82F4FCB38007BA5E0 /* GlaucomAI.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = GlaucomAI.xcodeproj; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		F51BA8A12F4FCAF7007BA5E0 /* GlaucomAI */ = {
+=======
+		F56D80B12F4C131C004EDE36 /* GlaucomAI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GlaucomAI.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		F56D80B32F4C131C004EDE36 /* GlaucomAI */ = {
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = GlaucomAI;
 			sourceTree = "<group>";
@@ -20,7 +28,11 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+<<<<<<< HEAD
 		F51BA89C2F4FCAF7007BA5E0 /* Frameworks */ = {
+=======
+		F56D80AE2F4C131C004EDE36 /* Frameworks */ = {
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -30,6 +42,7 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+<<<<<<< HEAD
 		F51BA8962F4FCAF7007BA5E0 = {
 			isa = PBXGroup;
 			children = (
@@ -49,6 +62,20 @@
 		F51BA8C92F4FCB38007BA5E0 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+=======
+		F56D80A82F4C131C004EDE36 = {
+			isa = PBXGroup;
+			children = (
+				F56D80B32F4C131C004EDE36 /* GlaucomAI */,
+				F56D80B22F4C131C004EDE36 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F56D80B22F4C131C004EDE36 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F56D80B12F4C131C004EDE36 /* GlaucomAI.app */,
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -56,6 +83,7 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+<<<<<<< HEAD
 		F51BA89E2F4FCAF7007BA5E0 /* GlaucomAI */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F51BA8AA2F4FCAF8007BA5E0 /* Build configuration list for PBXNativeTarget "GlaucomAI" */;
@@ -63,43 +91,73 @@
 				F51BA89B2F4FCAF7007BA5E0 /* Sources */,
 				F51BA89C2F4FCAF7007BA5E0 /* Frameworks */,
 				F51BA89D2F4FCAF7007BA5E0 /* Resources */,
+=======
+		F56D80B02F4C131C004EDE36 /* GlaucomAI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F56D80BC2F4C131D004EDE36 /* Build configuration list for PBXNativeTarget "GlaucomAI" */;
+			buildPhases = (
+				F56D80AD2F4C131C004EDE36 /* Sources */,
+				F56D80AE2F4C131C004EDE36 /* Frameworks */,
+				F56D80AF2F4C131C004EDE36 /* Resources */,
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+<<<<<<< HEAD
 				F51BA8A12F4FCAF7007BA5E0 /* GlaucomAI */,
+=======
+				F56D80B32F4C131C004EDE36 /* GlaucomAI */,
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			);
 			name = GlaucomAI;
 			packageProductDependencies = (
 			);
 			productName = GlaucomAI;
+<<<<<<< HEAD
 			productReference = F51BA89F2F4FCAF7007BA5E0 /* GlaucomAI.app */;
+=======
+			productReference = F56D80B12F4C131C004EDE36 /* GlaucomAI.app */;
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
+<<<<<<< HEAD
 		F51BA8972F4FCAF7007BA5E0 /* Project object */ = {
+=======
+		F56D80A92F4C131C004EDE36 /* Project object */ = {
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2620;
 				LastUpgradeCheck = 2620;
 				TargetAttributes = {
+<<<<<<< HEAD
 					F51BA89E2F4FCAF7007BA5E0 = {
+=======
+					F56D80B02F4C131C004EDE36 = {
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 						CreatedOnToolsVersion = 26.2;
 					};
 				};
 			};
+<<<<<<< HEAD
 			buildConfigurationList = F51BA89A2F4FCAF7007BA5E0 /* Build configuration list for PBXProject "GlaucomAI" */;
+=======
+			buildConfigurationList = F56D80AC2F4C131C004EDE36 /* Build configuration list for PBXProject "GlaucomAI" */;
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
 				Base,
 			);
+<<<<<<< HEAD
 			mainGroup = F51BA8962F4FCAF7007BA5E0;
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
@@ -114,12 +172,26 @@
 			projectRoot = "";
 			targets = (
 				F51BA89E2F4FCAF7007BA5E0 /* GlaucomAI */,
+=======
+			mainGroup = F56D80A82F4C131C004EDE36;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F56D80B22F4C131C004EDE36 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F56D80B02F4C131C004EDE36 /* GlaucomAI */,
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+<<<<<<< HEAD
 		F51BA89D2F4FCAF7007BA5E0 /* Resources */ = {
+=======
+		F56D80AF2F4C131C004EDE36 /* Resources */ = {
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -129,7 +201,11 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+<<<<<<< HEAD
 		F51BA89B2F4FCAF7007BA5E0 /* Sources */ = {
+=======
+		F56D80AD2F4C131C004EDE36 /* Sources */ = {
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -139,7 +215,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+<<<<<<< HEAD
 		F51BA8A82F4FCAF8007BA5E0 /* Debug */ = {
+=======
+		F56D80BA2F4C131D004EDE36 /* Debug */ = {
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -200,7 +280,11 @@
 			};
 			name = Debug;
 		};
+<<<<<<< HEAD
 		F51BA8A92F4FCAF8007BA5E0 /* Release */ = {
+=======
+		F56D80BB2F4C131D004EDE36 /* Release */ = {
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -253,7 +337,11 @@
 			};
 			name = Release;
 		};
+<<<<<<< HEAD
 		F51BA8AB2F4FCAF8007BA5E0 /* Debug */ = {
+=======
+		F56D80BD2F4C131D004EDE36 /* Debug */ = {
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -295,7 +383,11 @@
 			};
 			name = Debug;
 		};
+<<<<<<< HEAD
 		F51BA8AC2F4FCAF8007BA5E0 /* Release */ = {
+=======
+		F56D80BE2F4C131D004EDE36 /* Release */ = {
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -340,25 +432,45 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+<<<<<<< HEAD
 		F51BA89A2F4FCAF7007BA5E0 /* Build configuration list for PBXProject "GlaucomAI" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				F51BA8A82F4FCAF8007BA5E0 /* Debug */,
 				F51BA8A92F4FCAF8007BA5E0 /* Release */,
+=======
+		F56D80AC2F4C131C004EDE36 /* Build configuration list for PBXProject "GlaucomAI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F56D80BA2F4C131D004EDE36 /* Debug */,
+				F56D80BB2F4C131D004EDE36 /* Release */,
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+<<<<<<< HEAD
 		F51BA8AA2F4FCAF8007BA5E0 /* Build configuration list for PBXNativeTarget "GlaucomAI" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				F51BA8AB2F4FCAF8007BA5E0 /* Debug */,
 				F51BA8AC2F4FCAF8007BA5E0 /* Release */,
+=======
+		F56D80BC2F4C131D004EDE36 /* Build configuration list for PBXNativeTarget "GlaucomAI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F56D80BD2F4C131D004EDE36 /* Debug */,
+				F56D80BE2F4C131D004EDE36 /* Release */,
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
+<<<<<<< HEAD
 	rootObject = F51BA8972F4FCAF7007BA5E0 /* Project object */;
+=======
+	rootObject = F56D80A92F4C131C004EDE36 /* Project object */;
+>>>>>>> c36d136bae0792d2ae54757479c6631afbe5047c
 }
